@@ -194,12 +194,20 @@ class KExpertsCPU(KExpertsBase):
             KExpertsCPU.expert_ids_cpu = torch.zeros((num_experts_per_tok), device="cpu", dtype=torch.long, pin_memory=True)
             KExpertsCPU.weights_cpu = torch.zeros((num_experts_per_tok), device="cpu", dtype=torch.float32, pin_memory=True)
             KExpertsCPU.output_cpu = torch.zeros((self.config.hidden_size), device="cpu", pin_memory=True, dtype=torch.bfloat16)
-            
+    
+    # NOTE 单 token + CUDA Graph 捕获流
     def submit_for_one_decode(self, input_tensor, expert_ids, weights):
+        # GPU→CPU
         KExpertsCPU.input_tensor_cpu.copy_(input_tensor, non_blocking=True)
         KExpertsCPU.expert_ids_cpu.copy_(expert_ids, non_blocking=True)
         KExpertsCPU.weights_cpu.copy_(weights, non_blocking=True)
-        self.cpu_infer.submit_with_cuda_stream(torch.cuda.current_stream(self.out_device).cuda_stream, self.moe.forward(1, expert_ids.size(0), KExpertsCPU.expert_ids_cpu.data_ptr(), KExpertsCPU.weights_cpu.data_ptr(), KExpertsCPU.input_tensor_cpu.data_ptr(), KExpertsCPU.output_cpu.data_ptr()))
+        # NOTE 与 CUDA Stream 对齐提交 CPU 任务 （这是啥意思？）
+        self.cpu_infer.submit_with_cuda_stream(
+            torch.cuda.current_stream(self.out_device).cuda_stream, 
+            self.moe.forward(1, expert_ids.size(0), KExpertsCPU.expert_ids_cpu.data_ptr(), 
+            KExpertsCPU.weights_cpu.data_ptr(), KExpertsCPU.input_tensor_cpu.data_ptr(), 
+            KExpertsCPU.output_cpu.data_ptr())
+        )
         
     def sync_for_one_decode(self):
         self.cpu_infer.sync_with_cuda_stream(torch.cuda.current_stream(self.out_device).cuda_stream)
@@ -490,7 +498,7 @@ class KExpertsTorch(KExpertsBase):
                 down = self.gguf_loader.get_mmap_tensor(key + ".ffn_down_exps.weight")
             res = {"gate": gate, "up": up, "down": down}
         return res
-
+    # NOTE expert在cuda上
     def forward(self, hidden_states_cpu: torch.Tensor, selected_experts_cpu: torch.Tensor, routing_weights_cpu: torch.Tensor) -> torch.Tensor:
 
         org_device = hidden_states_cpu.device
@@ -598,7 +606,7 @@ class KTransformersExperts(BaseInjectedModule, KExpertsBase):
         else:
             raise ValueError("load or set_inference_mode before forward")
 
-    def set_inference_mode(self, mode: InferenceState):
+    def set_inference_mode(self, mode: InferenceState): # NOTE 阶段切换
         if mode == InferenceState.GENERATE:
             self.load(mode=InferenceState.GENERATE, warmup=False)
         elif mode == InferenceState.PREFILL:
@@ -650,7 +658,7 @@ class KQwen2MoeSparseMoeBlock(BaseInjectedModule, Qwen2MoeSparseMoeBlock):
         )
 
         if isinstance(self.experts, KExpertsBase):
-            y = (
+            y = ( # NOTE
                 self.moe_kexperts(
                     hidden_states_expert, selected_experts_expert, routing_weights_expert
                 )
@@ -668,10 +676,10 @@ class KQwen2MoeSparseMoeBlock(BaseInjectedModule, Qwen2MoeSparseMoeBlock):
         y += shared_expert_output
         y.resize_(*orig_shape)
         return y, router_logits
-    
+    # NOTE
     @torch.no_grad()
     def moe_kexperts(self, x: torch.Tensor, topk_ids: torch.Tensor, topk_weight: torch.Tensor) -> torch.Tensor:
-        outs = self.experts(x, topk_ids, topk_weight)
+        outs = self.experts(x, topk_ids, topk_weight) # NOTE self.experts 是啥？
         return outs
 
     @torch.no_grad()
@@ -723,10 +731,10 @@ class KDeepseekV2MoE(BaseInjectedModule, DeepseekV2MoE):
     def forward(self, hidden_states):
         identity = hidden_states
         orig_shape = hidden_states.shape
-        sequence_length = orig_shape[1]
+        sequence_length = orig_shape[1] # NOTE 这个sequence_length是啥？哪里来的？谁赋值的？
         topk_idx, topk_weight, aux_loss = self.gate(hidden_states)
         hidden_states = hidden_states.view(-1, hidden_states.shape[-1])
-        
+        # NOTE 条件分支触发
         if sequence_length == 1 and hasattr(self.experts.generate_experts, "submit_for_one_decode") and torch.cuda.is_current_stream_capturing():
             self.experts.generate_experts.submit_for_one_decode(hidden_states[0], topk_idx[0], topk_weight[0])
             if self.config.n_shared_experts is not None:
@@ -739,7 +747,7 @@ class KDeepseekV2MoE(BaseInjectedModule, DeepseekV2MoE):
         if self.config.n_shared_experts is not None:
             y_ = self.shared_experts(identity).squeeze(0)
             
-        if isinstance(self.experts, KExpertsBase):
+        if isinstance(self.experts, KExpertsBase): # NOTE
             y = self.moe_kexperts(hidden_states, topk_idx, topk_weight).view(*orig_shape).to(device=hidden_states.device)
         elif hidden_states.size(0) > 10:
             # TODO may bugs here
@@ -758,7 +766,7 @@ class KDeepseekV2MoE(BaseInjectedModule, DeepseekV2MoE):
         if self.config.n_shared_experts is not None:
             y += y_
         return y
-
+    # NOTE
     @torch.no_grad()
     def moe_kexperts(self, x: torch.Tensor, topk_ids: torch.Tensor, topk_weight: torch.Tensor) -> torch.Tensor:
         outs = self.experts(x, topk_ids, topk_weight)

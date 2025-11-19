@@ -24,6 +24,9 @@ from ktransformers.util.vendors import device_manager, get_device, to_device, GP
 
 try:
     from flash_attn import flash_attn_func
+    _flash_attn_available = True
+except Exception:
+    _flash_attn_available = False
 except:
     pass
 from ktransformers.operators.triton_attention import decode_attention_fwd_grouped 
@@ -62,7 +65,10 @@ class KDeepseekV2Attention(BaseInjectedModule, DeepseekV2Attention):
             orig_module.layer_idx)
         self.chunck_size = chunck_size # TODO, generate chunck_size automatically.
         self.mla_wrapper = None
-        self.absorb_for_prefill = absorb_for_prefill
+        # auto-enable absorb_for_prefill when flash_attn is not available to avoid calling flash_attn_func
+        self.absorb_for_prefill = absorb_for_prefill or (flashinfer_enabled and (not _flash_attn_available))
+        if flashinfer_enabled and (not _flash_attn_available):
+            logger.info("flash_attn not available; enabling absorb_for_prefill to use FlashInfer for prefill.")
 
     def get_absorbed(self) -> Tuple[torch.Tensor, torch.Tensor]:
         if not (hasattr(self, 'q_absorb') and hasattr(self, 'out_absorb')):
@@ -619,6 +625,18 @@ class KDeepseekV2Attention(BaseInjectedModule, DeepseekV2Attention):
                     **kwargs,
                 )
             else:
+                if not _flash_attn_available:
+                    logger.info("flash_attn not available; falling back to forward_windows for prefill on Linux without FlashInfer.")
+                    return self.forward_windows(
+                        hidden_states,
+                        attention_mask,
+                        position_ids,
+                        past_key_value,
+                        output_attentions,
+                        use_cache,
+                        cache_position,
+                        **kwargs,
+                    )
                 return self.forward_linux_triton(
                     hidden_states,
                     attention_mask,

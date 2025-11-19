@@ -1,0 +1,43 @@
+Chat: who are you
+ W1119 13:20:11.508000 1870004 site-packages/torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+W1119 13:20:11.508000 1870004 site-packages/torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+I am an AI language model designed to assist with answering questions and providing information. If you have any questions or need assistance, please feel free to ask.
+prompt eval count:    10 token(s)
+prompt eval duration: 0.8818306922912598s
+prompt eval rate:     11.34004530281999 tokens/s
+eval count:           32 token(s)
+eval duration:        20.99696397781372s
+eval rate:            1.5240298565931985 tokens/s
+Chat: I dont have the courage to make friends
+ It's not uncommon to feel nervous or anxious about making new friends, especially if you're introverted or have social anxiety. Building friendships requires vulnerability and trust, which can be intimidating. Here are some steps you can take to build friendships:
+
+1. **Start small**: Begin by talking to people you're comfortable with. You don't have to jump into a large group of strangers to make friends.
+
+2. **Join clubs or groups**: Find a group that aligns with your interests. This could be a book club, a sports team, a cooking class, or a volunteer organization. Being around like-minded people can make it easier to strike up conversations.
+
+3. **Attend social events**: Attend events where you can meet new people. This could be a party, a community event, or a workshop. You don't necessarily have to be the life of the party; just being there is a start.
+
+4. **Use social media**: Platforms like Facebook, Instagram, and Twitter can help you connect with people who share your interests. You can start by following people or pages that interest you and engage in conversations in the comments.
+
+5. **Attend workshops or seminars**: These can be great places to meet people in a more structured setting. You'll be around people who are interested in the same topics as you, which can make it easier to start a conversation.
+
+6. **Be approachable**: Dress in a way that makes you feel confident, but also be open and approachable with body language. Smiling and making eye contact can make you more approachable.
+
+7. **Start the conversation**: Don't wait for someone to come up to you. Make the first move. You can start by complimenting something about them or asking them about their interests.
+
+8. **Be a good listener**: When you're talking to someone new, listen as much as you talk. People enjoy talking about themselves, so asking questions and showing genuine interest can help you form stronger connections.
+
+9. **Be yourself**: Authenticity is key. Don't try to be someone you're not just to make friends. People are more likely to become friends with someone who is true to themselves.
+
+10. **Be patient**: Building friendships takes time. Don't rush the process. It's okay if it takes time to find people you click with.
+
+Remember, making friends is a two-way street. You need to be open to making connections, but so do they. Be patient with yourself and with the process, and remember that it's okay to feel a little nervous or uncomfortable when meeting new people. Over time, these feelings should lessen as you become more comfortable.
+
+If you find that social anxiety is significantly impacting your life, it's also a good idea to speak with a therapist or counselor who can provide you with personalized strategies to manage your anxiety and help you build friendships.
+prompt eval count:    15 token(s)
+prompt eval duration: 0.2665736675262451s
+prompt eval rate:     56.26962384993708 tokens/s
+eval count:           616 token(s)
+eval duration:        16.6159725189209s
+eval rate:            37.07276232544017 tokens/s
+Chat: 
